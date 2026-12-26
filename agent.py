@@ -155,7 +155,7 @@ def build_email_body(items: List[NewsItem], ai_summary: str) -> tuple[str, str]:
         ai_section_html = f"""
         <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:14px;">
           <tr>
-            <td dir="rtl" bgcolor="#eef2ff" style="padding:12px 14px; border-right:4px solid #2563eb; font-family:Arial,sans-serif; color:#111827; font-size:14px; line-height:1.7; text-align:right;">
+            <td dir="ltr" bgcolor="#eef2ff" style="padding:12px 14px; border-right:4px solid #2563eb; font-family:Arial,sans-serif; color:#111827; font-size:14px; line-height:1.7; text-align:left;">
               <strong>ملخص الذكاء الاصطناعي</strong><br>
               {safe_ai}
             </td>
@@ -216,8 +216,8 @@ def build_email_body(items: List[NewsItem], ai_summary: str) -> tuple[str, str]:
         <table width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px; margin:0 auto;">
           <tr>
             <td dir="rtl" style="font-family:Arial,sans-serif; color:#111827; padding-bottom:10px; text-align:right;">
-              <div style="font-size:19px; font-weight:bold;">نشرة الذكاء الاصطناعي والبرمجة</div>
-              <div style="font-size:12px; color:#6b7280;">ملخص + صورة + رابط المقال</div>
+              <div style="font-size:19px; font-weight:bold;">AI &amp Dev Digest</div>
+
             </td>
           </tr>
           <tr>
