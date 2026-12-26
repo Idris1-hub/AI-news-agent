@@ -32,8 +32,10 @@ class NewsItem:
     image_url: Optional[str] = None
 
 
-def clean_text(raw: str, max_len: int = 450) -> str:
+def clean_text(raw: str, max_len: int = 420) -> str:
     text = re.sub(r"<[^>]+>", " ", raw or "")
+    # إزالة سطور Points / Comments / Article URL الخام إن وجدت في بعض خلاصات RSS
+    text = re.sub(r"(Article URL|Comments URL|Points:\s*\d+|#\s*Comments:\s*\d+).*", "", text)
     text = html.unescape(re.sub(r"\s+", " ", text)).strip()
     if len(text) > max_len:
         return text[:max_len].rsplit(" ", 1)[0] + "..."
@@ -82,14 +84,14 @@ def fetch_news(max_per_feed: int = 5) -> List[NewsItem]:
     for source, url in RSS_FEEDS.items():
         parsed = feedparser.parse(url)
         for entry in parsed.entries[:max_per_feed]:
-            title = clean_text(getattr(entry, "title", "بدون عنوان"), max_len=180)
+            title = clean_text(getattr(entry, "title", "بدون عنوان"), max_len=160)
             link = getattr(entry, "link", "").strip()
             raw_summary = (
                 getattr(entry, "summary", "")
                 or getattr(entry, "description", "")
                 or ""
             )
-            summary = clean_text(raw_summary, max_len=450)
+            summary = clean_text(raw_summary, max_len=420)
             image_url = extract_image_url(entry)
 
             if link.startswith(("https://", "http://")):
@@ -99,7 +101,7 @@ def fetch_news(max_per_feed: int = 5) -> List[NewsItem]:
                         title=title,
                         link=link,
                         summary=summary
-                        or "لا يوجد ملخص نصي متاح في المصدر؛ افتح الرابط لقراءة التفاصيل.",
+                        or "ملخص مختصر غير متاح في المصدر؛ افتح المقال لقراءة التفاصيل.",
                         image_url=image_url,
                     )
                 )
@@ -107,7 +109,7 @@ def fetch_news(max_per_feed: int = 5) -> List[NewsItem]:
 
 
 def summarize_with_hf(items: List[NewsItem]) -> str:
-    """توليد ملخص عام بالعربية عبر Hugging Face (اختياري عند توفر التوكن)."""
+    """توليد ملخص تنفيذي بالعربية عبر Hugging Face (اختياري عند توفر التوكن)."""
     token = os.getenv("HF_API_TOKEN", "").strip()
     model = os.getenv("HF_MODEL", "Qwen/Qwen2.5-7B-Instruct").strip()
 
@@ -123,7 +125,7 @@ def summarize_with_hf(items: List[NewsItem]) -> str:
         f"{bullet_lines}"
     )
 
-    endpoint = f"https://api-inference.huggingface.co/models/{model}"
+    endpoint = f"https://router.huggingface.co/hf-inference/models/{model}"
     headers = {"Authorization": f"Bearer {token}"}
     payload = {
         "inputs": prompt,
@@ -151,9 +153,9 @@ def build_email_body(items: List[NewsItem], ai_summary: str) -> tuple[str, str]:
     ai_section_html = ""
     if safe_ai:
         ai_section_html = f"""
-        <div style="background:#f0f4ff; border-right:4px solid #2563eb; padding:14px 16px; border-radius:8px; margin-bottom:24px;">
-          <h3 style="margin:0 0 8px 0; color:#1e3a8a;">ملخص الذكاء الاصطناعي (أبرز النقاط)</h3>
-          <p style="margin:0; line-height:1.8; color:#1f2937;">{safe_ai}</p>
+        <div dir="rtl" style="background:#eff6ff; border-right:4px solid #2563eb; padding:14px 16px; border-radius:8px; margin-bottom:20px; text-align:right;">
+          <h3 style="margin:0 0 8px 0; color:#1e3a8a; font-size:16px;">ملخص الذكاء الاصطناعي (أبرز النقاط)</h3>
+          <p style="margin:0; line-height:1.8; color:#1f2937; font-size:14px;">{safe_ai}</p>
         </div>
         """
 
@@ -171,39 +173,41 @@ def build_email_body(items: List[NewsItem], ai_summary: str) -> tuple[str, str]:
             img_u = html.escape(it.image_url)
             img_html = (
                 f'<img src="{img_u}" alt="{t}" '
-                f'style="width:100%; max-height:240px; object-fit:cover; border-radius:8px; margin-bottom:12px; display:block;">'
+                f'style="width:100%; max-height:240px; object-fit:cover; border-radius:8px; margin:10px 0 12px 0; display:block;">'
             )
 
-        # الترتيب: المصدر -> العنوان -> الصورة -> ملخص الخبر -> رابط المقال
+        # بطاقة مستقلة بـ LTR للعناوين والملخصات الإنجليزية لمنع تداخل العلامات
         cards_html.append(
             f"""
-            <div style="background:#ffffff; border:1px solid #e5e7eb; border-radius:10px; padding:16px; margin-bottom:16px;">
-              <span style="display:inline-block; background:#eef2ff; color:#3730a3; font-size:12px; padding:3px 8px; border-radius:12px; margin-bottom:8px;">{idx}. {s}</span>
-              <h3 style="margin:0 0 8px 0; font-size:17px; color:#111827; line-height:1.4;">{t}</h3>
+            <div dir="ltr" style="background:#ffffff; border:1px solid #e5e7eb; border-radius:12px; padding:16px; margin-bottom:16px; text-align:left; box-shadow:0 1px 2px rgba(0,0,0,0.04);">
+              <span style="display:inline-block; background:#eef2ff; color:#3730a3; font-size:12px; font-weight:600; padding:3px 10px; border-radius:999px;">#{idx} · {s}</span>
+              <h3 style="margin:10px 0 6px 0; font-size:17px; color:#111827; line-height:1.4;">{t}</h3>
               {img_html}
-              <p style="margin:0 0 12px 0; font-size:14px; color:#374151; line-height:1.75;">
-                <strong>ملخص الخبر:</strong> {desc}
+              <p style="margin:0 0 14px 0; font-size:14px; color:#374151; line-height:1.7;">
+                <strong style="color:#111827;">Summary:</strong> {desc}
               </p>
-              <a href="{u}" style="display:inline-block; background:#111827; color:#ffffff; text-decoration:none; font-size:13px; padding:8px 14px; border-radius:6px;">رابط المقال: {u}</a>
+              <a href="{u}" style="display:inline-block; background:#111827; color:#ffffff; text-decoration:none; font-size:13px; font-weight:600; padding:8px 14px; border-radius:8px;">Read Full Article →</a>
             </div>
             """
         )
 
-        # الترتيب في النص العادي: العنوان -> ملخص الخبر -> رابط المقال
         rows_text.append(
             f"{idx}. [{it.source}] {it.title}\n"
-            f"   ملخص الخبر: {it.summary}\n"
-            f"   رابط المقال: {it.link}\n"
+            f"   Summary: {it.summary}\n"
+            f"   Link: {it.link}\n"
         )
 
     html_body = f"""
     <html>
-      <body style="font-family: Arial, sans-serif; direction: rtl; text-align: right; background:#f3f4f6; padding:20px; margin:0;">
+      <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; background:#f3f4f6; padding:24px 12px; margin:0;">
         <div style="max-width:680px; margin:0 auto;">
-          <h2 style="color:#111827; margin-bottom:16px;">نشرة الذكاء الاصطناعي والبرمجة اليومية</h2>
+          <div dir="rtl" style="margin-bottom:16px; text-align:right;">
+            <h2 style="margin:0; color:#111827; font-size:22px;">نشرة الذكاء الاصطناعي والبرمجة اليومية</h2>
+            <p style="margin:4px 0 0 0; color:#6b7280; font-size:13px;">ملخصات مختارة مع الصور ورابط المقال الكامل</p>
+          </div>
           {ai_section_html}
           {''.join(cards_html)}
-          <p style="font-size:12px; color:#6b7280; text-align:center; margin-top:24px;">
+          <p dir="rtl" style="font-size:12px; color:#6b7280; text-align:center; margin-top:20px;">
             تم الإرسال تلقائياً بواسطة AI &amp; Dev Digest Agent
           </p>
         </div>
