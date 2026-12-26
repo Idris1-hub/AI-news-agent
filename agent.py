@@ -153,41 +153,53 @@ def build_email_body(items: List[NewsItem], ai_summary: str) -> tuple[str, str]:
     ai_section_html = ""
     if safe_ai:
         ai_section_html = f"""
-        <div dir="rtl" style="background:#eff6ff; border-right:4px solid #2563eb; padding:14px 16px; border-radius:8px; margin-bottom:20px; text-align:right;">
-          <h3 style="margin:0 0 8px 0; color:#1e3a8a; font-size:16px;">ملخص الذكاء الاصطناعي (أبرز النقاط)</h3>
-          <p style="margin:0; line-height:1.8; color:#1f2937; font-size:14px;">{safe_ai}</p>
-        </div>
+        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:14px;">
+          <tr>
+            <td dir="rtl" bgcolor="#eef2ff" style="padding:12px 14px; border-right:4px solid #2563eb; font-family:Arial,sans-serif; color:#111827; font-size:14px; line-height:1.7; text-align:right;">
+              <strong>ملخص الذكاء الاصطناعي</strong><br>
+              {safe_ai}
+            </td>
+          </tr>
+        </table>
         """
 
     cards_html = []
     rows_text = []
 
-    for idx, it in enumerate(items, start=1):
+    for idx, it in enumerate(items[:6], start=1):
         t = html.escape(it.title)
         s = html.escape(it.source)
         u = html.escape(it.link)
         desc = html.escape(it.summary)
 
-        img_html = ""
+        img_row = ""
         if it.image_url:
             img_u = html.escape(it.image_url)
-            img_html = (
-                f'<img src="{img_u}" alt="{t}" '
-                f'style="width:100%; max-height:240px; object-fit:cover; border-radius:8px; margin:10px 0 12px 0; display:block;">'
-            )
+            img_row = f"""
+            <tr>
+              <td style="padding:8px 0 10px 0;">
+                <img src="{img_u}" alt="{t}" width="100%" style="width:100%; height:auto; display:block; border:0;">
+              </td>
+            </tr>
+            """
 
-        # بطاقة مستقلة بـ LTR للعناوين والملخصات الإنجليزية لمنع تداخل العلامات
         cards_html.append(
             f"""
-            <div dir="ltr" style="background:#ffffff; border:1px solid #e5e7eb; border-radius:12px; padding:16px; margin-bottom:16px; text-align:left; box-shadow:0 1px 2px rgba(0,0,0,0.04);">
-              <span style="display:inline-block; background:#eef2ff; color:#3730a3; font-size:12px; font-weight:600; padding:3px 10px; border-radius:999px;">#{idx} · {s}</span>
-              <h3 style="margin:10px 0 6px 0; font-size:17px; color:#111827; line-height:1.4;">{t}</h3>
-              {img_html}
-              <p style="margin:0 0 14px 0; font-size:14px; color:#374151; line-height:1.7;">
-                <strong style="color:#111827;">Summary:</strong> {desc}
-              </p>
-              <a href="{u}" style="display:inline-block; background:#111827; color:#ffffff; text-decoration:none; font-size:13px; font-weight:600; padding:8px 14px; border-radius:8px;">Read Full Article →</a>
-            </div>
+            <table width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="border:1px solid #d1d5db; margin-bottom:14px;">
+              <tr>
+                <td dir="ltr" style="padding:14px; font-family:Arial,sans-serif; color:#111827; text-align:left;">
+                  <div style="font-size:12px; color:#4f46e5; font-weight:bold;">#{idx} · {s}</div>
+                  <div style="font-size:16px; font-weight:bold; color:#111827; line-height:1.35; margin-top:4px;">{t}</div>
+                  <table width="100%" cellpadding="0" cellspacing="0" border="0">{img_row}</table>
+                  <div style="font-size:14px; color:#374151; line-height:1.6; margin-bottom:12px;">
+                    <strong>Summary:</strong> {desc}
+                  </div>
+                  <a href="{u}" style="display:inline-block; background-color:#111827; color:#ffffff; text-decoration:none; font-size:13px; font-weight:bold; padding:8px 14px;">
+                    Read Article -&gt;
+                  </a>
+                </td>
+              </tr>
+            </table>
             """
         )
 
@@ -199,18 +211,21 @@ def build_email_body(items: List[NewsItem], ai_summary: str) -> tuple[str, str]:
 
     html_body = f"""
     <html>
-      <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; background:#f3f4f6; padding:24px 12px; margin:0;">
-        <div style="max-width:680px; margin:0 auto;">
-          <div dir="rtl" style="margin-bottom:16px; text-align:right;">
-            <h2 style="margin:0; color:#111827; font-size:22px;">نشرة الذكاء الاصطناعي والبرمجة اليومية</h2>
-            <p style="margin:4px 0 0 0; color:#6b7280; font-size:13px;">ملخصات مختارة مع الصور ورابط المقال الكامل</p>
-          </div>
-          {ai_section_html}
-          {''.join(cards_html)}
-          <p dir="rtl" style="font-size:12px; color:#6b7280; text-align:center; margin-top:20px;">
-            تم الإرسال تلقائياً بواسطة AI &amp; Dev Digest Agent
-          </p>
-        </div>
+      <body bgcolor="#f3f4f6" style="margin:0; padding:12px; background-color:#f3f4f6;">
+        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px; margin:0 auto;">
+          <tr>
+            <td dir="rtl" style="font-family:Arial,sans-serif; color:#111827; padding-bottom:10px; text-align:right;">
+              <div style="font-size:19px; font-weight:bold;">نشرة الذكاء الاصطناعي والبرمجة</div>
+              <div style="font-size:12px; color:#6b7280;">ملخص + صورة + رابط المقال</div>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              {ai_section_html}
+              {''.join(cards_html)}
+            </td>
+          </tr>
+        </table>
       </body>
     </html>
     """
@@ -219,13 +234,12 @@ def build_email_body(items: List[NewsItem], ai_summary: str) -> tuple[str, str]:
         f"ملخص الذكاء الاصطناعي:\n{ai_summary}\n{'-' * 40}\n" if ai_summary else ""
     )
     text_body = (
-        "نشرة الذكاء الاصطناعي والبرمجة اليومية\n"
+        "نشرة الذكاء الاصطناعي والبرمجة\n"
         f"{'=' * 40}\n"
         f"{ai_section_text}"
         + "\n".join(rows_text)
     )
     return text_body, html_body
-
 
 def send_email(subject: str, text_body: str, html_body: str) -> None:
     host = os.environ["SMTP_HOST"]
