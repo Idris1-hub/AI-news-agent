@@ -23,7 +23,7 @@ RSS_FEEDS = {
 
 @dataclass
 class NewsItem:
-    """تمثيل خبر واحد مع الملخص والصورة والرابط."""
+    """Represents a single news item with summary, image, and link."""
 
     source: str
     title: str
@@ -34,8 +34,9 @@ class NewsItem:
 
 def clean_text(raw: str, max_len: int = 420) -> str:
     text = re.sub(r"<[^>]+>", " ", raw or "")
-    # إزالة سطور Points / Comments / Article URL الخام إن وجدت في بعض خلاصات RSS
-    text = re.sub(r"(Article URL|Comments URL|Points:\s*\d+|#\s*Comments:\s*\d+).*", "", text)
+    text = re.sub(
+        r"(Article URL|Comments URL|Points:\s*\d+|#\s*Comments:\s*\d+).*", "", text
+    )
     text = html.unescape(re.sub(r"\s+", " ", text)).strip()
     if len(text) > max_len:
         return text[:max_len].rsplit(" ", 1)[0] + "..."
@@ -43,7 +44,7 @@ def clean_text(raw: str, max_len: int = 420) -> str:
 
 
 def extract_image_url(entry) -> Optional[str]:
-    """استخراج رابط الصورة من بيانات RSS إن وجد."""
+    """Extract an image URL from RSS entry metadata if available."""
     media_content = getattr(entry, "media_content", None)
     if media_content and isinstance(media_content, list):
         for media in media_content:
@@ -84,7 +85,7 @@ def fetch_news(max_per_feed: int = 5) -> List[NewsItem]:
     for source, url in RSS_FEEDS.items():
         parsed = feedparser.parse(url)
         for entry in parsed.entries[:max_per_feed]:
-            title = clean_text(getattr(entry, "title", "بدون عنوان"), max_len=160)
+            title = clean_text(getattr(entry, "title", "Untitled"), max_len=160)
             link = getattr(entry, "link", "").strip()
             raw_summary = (
                 getattr(entry, "summary", "")
@@ -101,7 +102,7 @@ def fetch_news(max_per_feed: int = 5) -> List[NewsItem]:
                         title=title,
                         link=link,
                         summary=summary
-                        or "ملخص مختصر غير متاح في المصدر؛ افتح المقال لقراءة التفاصيل.",
+                        or "No summary available from source; open the article for details.",
                         image_url=image_url,
                     )
                 )
@@ -109,7 +110,7 @@ def fetch_news(max_per_feed: int = 5) -> List[NewsItem]:
 
 
 def summarize_with_hf(items: List[NewsItem]) -> str:
-    """توليد ملخص تنفيذي بالعربية عبر Hugging Face (اختياري عند توفر التوكن)."""
+    """Generate an executive digest via Hugging Face (optional when token is set)."""
     token = os.getenv("HF_API_TOKEN", "").strip()
     model = os.getenv("HF_MODEL", "Qwen/Qwen2.5-7B-Instruct").strip()
 
@@ -120,8 +121,8 @@ def summarize_with_hf(items: List[NewsItem]) -> str:
         f"- [{it.source}] {it.title}: {it.summary}" for it in items[:10]
     )
     prompt = (
-        "أنت محرر أخبار تقنية. اكتب ملخصاً تنفيذياً باللغة العربية لأهم 5 أخبار "
-        "من القائمة التالية، في نقاط قصيرة وواضحة ومفيدة لمهندسي الذكاء الاصطناعي:\n\n"
+        "You are a technical editor. Write a concise executive summary of the top 5 "
+        "stories from the list below in short bullet points for AI engineers:\n\n"
         f"{bullet_lines}"
     )
 
@@ -155,14 +156,13 @@ def build_email_body(items: List[NewsItem], ai_summary: str) -> tuple[str, str]:
         ai_section_html = f"""
         <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:14px;">
           <tr>
-            <td dir="rtl" bgcolor="#eef2ff" style="padding:12px 14px; border-right:4px solid #2563eb; font-family:Arial,sans-serif; color:#111827; font-size:14px; line-height:1.7; text-align:right;">
-              <strong>ملخص الذكاء الاصطناعي</strong><br>
+            <td dir="ltr" bgcolor="#eef2ff" style="padding:12px 14px; border-left:4px solid #2563eb; font-family:Arial,sans-serif; color:#111827; font-size:14px; line-height:1.7; text-align:left;">
+              <strong>AI Executive Summary</strong><br>
               {safe_ai}
             </td>
           </tr>
         </table>
         """
-
 
     cards_html = []
     rows_text = []
@@ -215,9 +215,8 @@ def build_email_body(items: List[NewsItem], ai_summary: str) -> tuple[str, str]:
       <body bgcolor="#f3f4f6" style="margin:0; padding:12px; background-color:#f3f4f6;">
         <table width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px; margin:0 auto;">
           <tr>
-            <td dir="rtl" style="font-family:Arial,sans-serif; color:#111827; padding-bottom:10px; text-align:right;">
-              <div style="font-size:19px; font-weight:bold;">AI &amp Dev Digest</div>
-
+            <td dir="ltr" style="font-family:Arial,sans-serif; color:#111827; padding-bottom:12px; text-align:left;">
+              <div style="font-size:20px; font-weight:bold;">AI &amp; Dev Digest</div>
             </td>
           </tr>
           <tr>
@@ -232,15 +231,16 @@ def build_email_body(items: List[NewsItem], ai_summary: str) -> tuple[str, str]:
     """
 
     ai_section_text = (
-        f"ملخص الذكاء الاصطناعي:\n{ai_summary}\n{'-' * 40}\n" if ai_summary else ""
+        f"AI Executive Summary:\n{ai_summary}\n{'-' * 40}\n" if ai_summary else ""
     )
     text_body = (
-        "نشرة الذكاء الاصطناعي والبرمجة\n"
+        "AI & Dev Digest\n"
         f"{'=' * 40}\n"
         f"{ai_section_text}"
         + "\n".join(rows_text)
     )
     return text_body, html_body
+
 
 def send_email(subject: str, text_body: str, html_body: str) -> None:
     host = os.environ["SMTP_HOST"]
@@ -268,16 +268,16 @@ def main() -> None:
     max_per_feed = int(os.getenv("MAX_ITEMS_PER_FEED", "5"))
     items = fetch_news(max_per_feed=max_per_feed)
     if not items:
-        raise RuntimeError("لم يتم جلب أي أخبار من خلاصات RSS.")
+        raise RuntimeError("No articles fetched from RSS feeds.")
 
     ai_summary = summarize_with_hf(items)
     text_body, html_body = build_email_body(items, ai_summary)
     send_email(
-        subject="نشرة الذكاء الاصطناعي والبرمجة اليومية",
+        subject="AI & Dev Digest",
         text_body=text_body,
         html_body=html_body,
     )
-    print(f"تم إرسال النشرة بنجاح ({len(items)} خبر).")
+    print(f"Digest sent successfully ({len(items)} articles).")
 
 
 if __name__ == "__main__":
