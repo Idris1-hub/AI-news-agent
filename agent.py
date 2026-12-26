@@ -163,6 +163,7 @@ def build_email_body(items: List[NewsItem], ai_summary: str) -> tuple[str, str]:
         </table>
         """
 
+
     cards_html = []
     rows_text = []
 
